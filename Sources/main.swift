@@ -6,8 +6,8 @@
 // toute mise en veille et demande root : une règle sudoers (install-sudoers.sh) autorise
 // cette commande seule, sans mot de passe.
 //
-// Garde-fous, parce qu'un Mac qui ne dort plus chauffe dans un sac :
-// - durée maximale choisie à l'activation ;
+// Le mode sac à dos est un interrupteur, sans durée. Garde-fous, parce qu'un Mac qui ne dort
+// plus chauffe dans un sac :
 // - veille rétablie sous un seuil de batterie, ou si le Mac chauffe ;
 // - veille rétablie à la fermeture de l'app, et au lancement si un plantage l'a laissée coupée.
 //
@@ -94,8 +94,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let menu = NSMenu()
     private var timer: Timer?
     private var signalSources: [DispatchSourceSignal] = []
-    /// nil : sans limite. Ne vaut que tant que la veille est coupée.
-    private var deadline: Date?
     private var active = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -137,13 +135,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Activation
 
-    private func activate(for duration: TimeInterval?) {
+    private func activate() {
         guard Power.setSleepDisabled(true), Power.isSleepDisabled() else {
             showMissingRuleAlert()
             return
         }
         active = true
-        deadline = duration.map { Date().addingTimeInterval($0) }
         enterLowPowerMode()
         requestNotificationPermission()
         refreshIcon()
@@ -152,7 +149,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func deactivate(reason: String? = nil) {
         Power.setSleepDisabled(false)
         active = Power.isSleepDisabled()
-        deadline = nil
         restorePowerMode()
         refreshIcon()
         if let reason { notify(reason) }
@@ -163,17 +159,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if real != active {
             // Changé hors de l'app (pmset à la main, Amphetamine) : on suit l'état réel.
             active = real
-            if !real {
-                deadline = nil
-                restorePowerMode()
-            }
+            if !real { restorePowerMode() }
             refreshIcon()
         }
         guard active else { return }
 
-        if let deadline, Date() >= deadline {
-            deactivate(reason: "Durée écoulée : la veille fonctionne de nouveau.")
-        } else if let battery = Power.battery(), battery.onBattery, battery.percent <= batteryFloorPercent {
+        if let battery = Power.battery(), battery.onBattery, battery.percent <= batteryFloorPercent {
             deactivate(reason: "Batterie à \(battery.percent) % : la veille fonctionne de nouveau.")
         } else if ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue {
             deactivate(reason: "Le Mac chauffe : la veille fonctionne de nouveau.")
@@ -204,44 +195,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-
-        let status = NSMenuItem(title: statusText(), action: nil, keyEquivalent: "")
-        status.isEnabled = false
-        menu.addItem(status)
-        menu.addItem(.separator())
-
-        if active {
-            if savedPowerMode != nil {
-                let lowPower = NSMenuItem(title: "Économie d'énergie sur batterie", action: nil, keyEquivalent: "")
-                lowPower.isEnabled = false
-                menu.addItem(lowPower)
-            }
-            menu.addItem(item("Rétablir la veille", #selector(stopClicked)))
-        } else {
-            let durations: [(String, TimeInterval?)] = [
-                ("1 heure", 3600), ("2 heures", 7200), ("4 heures", 14400), ("8 heures", 28800), ("Sans limite", nil),
-            ]
-            let header = NSMenuItem(title: "Mode sac à dos", action: nil, keyEquivalent: "")
-            header.isEnabled = false
-            menu.addItem(header)
-            for (title, duration) in durations {
-                let entry = item(title, #selector(durationClicked(_:)))
-                entry.representedObject = duration
-                entry.indentationLevel = 1
-                menu.addItem(entry)
-            }
+        let toggle = item("Mode sac à dos", #selector(toggleClicked))
+        toggle.state = active ? .on : .off
+        menu.addItem(toggle)
+        if active && savedPowerMode != nil {
+            let lowPower = NSMenuItem(title: "Économie d'énergie sur batterie", action: nil, keyEquivalent: "")
+            lowPower.isEnabled = false
+            lowPower.indentationLevel = 1
+            menu.addItem(lowPower)
         }
 
         menu.addItem(.separator())
-        let guardInfo = NSMenuItem(
-            title: "Veille rétablie sous \(batteryFloorPercent) % de batterie ou si le Mac chauffe",
-            action: nil, keyEquivalent: "")
-        guardInfo.isEnabled = false
-        menu.addItem(guardInfo)
         let login = item("Ouvrir à la connexion", #selector(toggleLoginItem))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
-        menu.addItem(.separator())
         menu.addItem(item("Quitter Backpack", #selector(quitClicked)))
     }
 
@@ -251,19 +218,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return entry
     }
 
-    private func statusText() -> String {
-        guard active else { return "Veille normale" }
-        guard let deadline else { return "Mode sac à dos, sans limite" }
-        let minutes = max(0, Int(deadline.timeIntervalSinceNow / 60))
-        let remaining = minutes >= 60 ? "\(minutes / 60) h \(String(format: "%02d", minutes % 60))" : "\(minutes) min"
-        return "Mode sac à dos, encore \(remaining)"
+    @objc private func toggleClicked() {
+        if active { deactivate() } else { activate() }
     }
-
-    @objc private func durationClicked(_ sender: NSMenuItem) {
-        activate(for: sender.representedObject as? TimeInterval)
-    }
-
-    @objc private func stopClicked() { deactivate() }
 
     @objc private func quitClicked() { NSApp.terminate(nil) }
 
@@ -280,7 +237,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refreshIcon() {
-        let symbol = active ? "backpack.fill" : "moon.zzz"
+        let symbol = active ? "backpack.fill" : "backpack"
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: active ? "Mode sac à dos" : "Veille normale")
         image?.isTemplate = true
         statusItem.button?.image = image
