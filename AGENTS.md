@@ -18,5 +18,7 @@ Un seul fichier Swift (`Sources/main.swift`), sans projet Xcode.
 - **Les garde-fous** : durée choisie, batterie sous 20 %, Mac qui chauffe, fermeture de l'app.
   Au lancement, l'app rétablit toujours la veille : une veille coupée qu'elle trouve en
   démarrant vient d'un plantage ou d'un redémarrage.
+- **L'icône** est dessinée à chaque construction par `Tools/make-icon.swift`, à partir du
+  symbole `backpack.fill` : pas d'image binaire dans le dépôt.
 - **Construire** : `./build-app.sh` (dans `build/`) ou `./build-app.sh --install`
   (copie dans `/Applications` et relance).

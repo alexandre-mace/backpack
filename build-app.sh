@@ -7,8 +7,11 @@ APP="build/Backpack.app"
 CONTENTS="$APP/Contents"
 
 rm -rf "$APP"
-mkdir -p "$CONTENTS/MacOS"
+mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
 swiftc -swift-version 5 -O -o "$CONTENTS/MacOS/Backpack" Sources/main.swift
+rm -rf build/AppIcon.iconset
+swift Tools/make-icon.swift build/AppIcon.iconset
+iconutil -c icns -o "$CONTENTS/Resources/AppIcon.icns" build/AppIcon.iconset
 
 cat > "$CONTENTS/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -21,6 +24,7 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleExecutable</key><string>Backpack</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSUIElement</key><true/>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 </dict></plist>
