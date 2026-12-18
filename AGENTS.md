@@ -1,13 +1,14 @@
-# Veilleur
+# Backpack
 
 App de barre des menus qui garde le MacBook éveillé capot fermé, en remplacement d'Amphetamine.
+Elle s'appelait Veilleur jusqu'au renommage en Backpack.
 L'usage : laisser tourner des agents IA avec le Mac fermé dans un sac à dos, d'où les
 garde-fous de chaleur et de batterie.
 Un seul fichier Swift (`Sources/main.swift`), sans projet Xcode.
 
 - **Le levier** : `pmset -a disablesleep 1`. `caffeinate` et les assertions IOKit n'empêchent
   pas la veille capot fermé sur batterie : le journal `pmset -g log` l'a montré avec Amphetamine.
-  La commande demande root, d'où la règle `/etc/sudoers.d/veilleur` que pose
+  La commande demande root, d'où la règle `/etc/sudoers.d/backpack` que pose
   `install-sudoers.sh`, limitée aux commandes exactes que l'app lance via `sudo -n`.
 - **Le mode économie d'énergie** : pendant une session, le profil batterie passe en
   `pmset -b powermode 1` (plafond vers 13 W sur M5 Max, contre 40 à 65 W sous charge). Le mode

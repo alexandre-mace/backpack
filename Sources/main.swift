@@ -1,4 +1,5 @@
-// Veilleur : garde le Mac éveillé capot fermé, depuis la barre des menus.
+// Backpack : garde le Mac éveillé capot fermé dans le sac à dos, le temps qu'un agent IA
+// travaille, depuis la barre des menus.
 //
 // macOS endort un portable dont on ferme le capot, quoi que disent les assertions de
 // `caffeinate` ou d'Amphetamine. Le seul levier est `pmset -a disablesleep 1`, qui coupe
@@ -106,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.delegate = self
         statusItem.menu = menu
-        statusItem.button?.toolTip = "Veilleur"
+        statusItem.button?.toolTip = "Backpack"
         handleTermination()
         timer = Timer.scheduledTimer(withTimeInterval: checkInterval, repeats: true) { [weak self] _ in
             self?.tick()
@@ -220,7 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let durations: [(String, TimeInterval?)] = [
                 ("1 heure", 3600), ("2 heures", 7200), ("4 heures", 14400), ("8 heures", 28800), ("Sans limite", nil),
             ]
-            let header = NSMenuItem(title: "Rester éveillé capot fermé", action: nil, keyEquivalent: "")
+            let header = NSMenuItem(title: "Mode sac à dos", action: nil, keyEquivalent: "")
             header.isEnabled = false
             menu.addItem(header)
             for (title, duration) in durations {
@@ -241,7 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
         menu.addItem(.separator())
-        menu.addItem(item("Quitter Veilleur", #selector(quitClicked)))
+        menu.addItem(item("Quitter Backpack", #selector(quitClicked)))
     }
 
     private func item(_ title: String, _ action: Selector) -> NSMenuItem {
@@ -252,10 +253,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func statusText() -> String {
         guard active else { return "Veille normale" }
-        guard let deadline else { return "Éveillé capot fermé, sans limite" }
+        guard let deadline else { return "Mode sac à dos, sans limite" }
         let minutes = max(0, Int(deadline.timeIntervalSinceNow / 60))
         let remaining = minutes >= 60 ? "\(minutes / 60) h \(String(format: "%02d", minutes % 60))" : "\(minutes) min"
-        return "Éveillé capot fermé, encore \(remaining)"
+        return "Mode sac à dos, encore \(remaining)"
     }
 
     @objc private func durationClicked(_ sender: NSMenuItem) {
@@ -279,8 +280,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refreshIcon() {
-        let symbol = active ? "cup.and.heat.waves.fill" : "moon.zzz"
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: active ? "Éveillé" : "Veille normale")
+        let symbol = active ? "backpack.fill" : "moon.zzz"
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: active ? "Mode sac à dos" : "Veille normale")
         image?.isTemplate = true
         statusItem.button?.image = image
     }
@@ -290,7 +291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func showMissingRuleAlert() {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Veilleur ne peut pas couper la veille"
+        alert.messageText = "Backpack ne peut pas couper la veille"
         alert.informativeText = """
             La règle qui autorise « pmset disablesleep » sans mot de passe n'est pas installée. \
             Lance une fois install-sudoers.sh, dans le dossier du projet.
@@ -304,7 +305,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func notify(_ text: String) {
         let content = UNMutableNotificationContent()
-        content.title = "Veilleur"
+        content.title = "Backpack"
         content.body = text
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)
