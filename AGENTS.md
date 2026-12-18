@@ -21,6 +21,7 @@ Un seul fichier Swift (`Sources/main.swift`), sans projet Xcode.
   Au lancement, l'app rétablit toujours la veille : une veille coupée qu'elle trouve en
   démarrant vient d'un plantage ou d'un redémarrage.
 - **L'icône** est dessinée à chaque construction par `Tools/make-icon.swift`, à partir du
-  symbole `backpack.fill` : pas d'image binaire dans le dépôt.
+  symbole `backpack.fill` : pas d'image binaire dans le dépôt. Celle de la barre des menus
+  est dessinée dans le code (`MenuBarIcon`) : le symbole y passait pour une batterie.
 - **Construire** : `./build-app.sh` (dans `build/`) ou `./build-app.sh --install`
   (copie dans `/Applications` et relance).

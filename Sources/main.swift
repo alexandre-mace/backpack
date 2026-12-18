@@ -89,8 +89,55 @@ enum Power {
     }
 }
 
+/// Icône de la barre des menus. Le symbole sac à dos d'Apple passe pour une batterie à cette
+/// taille : ce sac-là a ses poches latérales. Actif, il apparaît en creux dans une pastille pleine,
+/// pour que l'état se lise d'un coup d'œil et pas seulement à la teinte.
+enum MenuBarIcon {
+    static func image(active: Bool) -> NSImage {
+        let image = NSImage(size: NSSize(width: 24, height: 18), flipped: false) { _ in
+            NSColor.black.set()
+            if active {
+                NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 24, height: 18), xRadius: 5, yRadius: 5).fill()
+                NSGraphicsContext.current?.compositingOperation = .destinationOut
+            }
+            drawBackpack(filled: active, offsetX: 3)
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = active ? "Mode sac à dos" : "Veille normale"
+        return image
+    }
+
+    /// Tracé dans un carré de 18 pt : corps, poignée, poches latérales, poche avant.
+    private static func drawBackpack(filled: Bool, offsetX: CGFloat) {
+        func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat) -> NSBezierPath {
+            NSBezierPath(roundedRect: NSRect(x: x + offsetX, y: y, width: w, height: h), xRadius: r, yRadius: r)
+        }
+        let body = box(4, 1.5, 10, 12, 3.5)
+        let pocket = box(6.2, 3.2, 5.6, 4.2, 1.2)
+        if filled {
+            body.append(pocket)
+            body.windingRule = .evenOdd
+            body.fill()
+        } else {
+            body.lineWidth = 1.4
+            body.stroke()
+            pocket.lineWidth = 1.2
+            pocket.stroke()
+        }
+        for x: CGFloat in [1.6, 14] {
+            let side = box(x, 3, 2.4, 5.5, 1)
+            if filled { side.fill() } else { side.lineWidth = 1.2; side.stroke() }
+        }
+        let handle = NSBezierPath()
+        handle.appendArc(withCenter: NSPoint(x: 9 + offsetX, y: 13.5), radius: 2.2, startAngle: 0, endAngle: 180)
+        handle.lineWidth = 1.4
+        handle.stroke()
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
     private var timer: Timer?
     private var signalSources: [DispatchSourceSignal] = []
@@ -237,10 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refreshIcon() {
-        let symbol = active ? "backpack.fill" : "backpack"
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: active ? "Mode sac à dos" : "Veille normale")
-        image?.isTemplate = true
-        statusItem.button?.image = image
+        statusItem.button?.image = MenuBarIcon.image(active: active)
     }
 
     // MARK: - Messages
