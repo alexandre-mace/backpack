@@ -1,0 +1,15 @@
+# Veilleur
+
+App de barre des menus qui garde le MacBook éveillé capot fermé, en remplacement d'Amphetamine.
+Un seul fichier Swift (`Sources/main.swift`), sans projet Xcode.
+
+- **Le levier** : `pmset -a disablesleep 1`. `caffeinate` et les assertions IOKit n'empêchent
+  pas la veille capot fermé sur batterie : le journal `pmset -g log` l'a montré avec Amphetamine.
+  La commande demande root, d'où la règle `/etc/sudoers.d/veilleur` que pose
+  `install-sudoers.sh`, limitée aux deux commandes exactes que l'app lance via `sudo -n`.
+- **L'état réel** se lit dans `pmset -g` (`SleepDisabled 1`), jamais dans une variable seule.
+- **Les garde-fous** : durée choisie, batterie sous 20 %, Mac qui chauffe, fermeture de l'app.
+  Au lancement, l'app rétablit toujours la veille : une veille coupée qu'elle trouve en
+  démarrant vient d'un plantage ou d'un redémarrage.
+- **Construire** : `./build-app.sh` (dans `build/`) ou `./build-app.sh --install`
+  (copie dans `/Applications` et relance).
