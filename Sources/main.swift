@@ -9,6 +9,11 @@
 // - durée maximale choisie à l'activation ;
 // - veille rétablie sous un seuil de batterie, ou si le Mac chauffe ;
 // - veille rétablie à la fermeture de l'app, et au lancement si un plantage l'a laissée coupée.
+//
+// Pendant la session, le profil batterie passe en mode économie d'énergie (`pmset -b
+// powermode 1`) : sur une M5 Max, la puce est alors plafonnée vers 13 W au lieu de 40 à 65 W
+// sous forte charge, donc chauffe bien moins dans le sac. Le mode d'avant est gardé dans les
+// préférences, pour être remis même après un plantage.
 import AppKit
 import IOKit.ps
 import ServiceManagement
@@ -17,6 +22,8 @@ import UserNotifications
 let pmsetPath = "/usr/bin/pmset"
 let batteryFloorPercent = 20
 let checkInterval: TimeInterval = 30
+let lowPowerMode = 1
+let savedPowerModeKey = "savedBatteryPowerMode"
 
 enum Power {
     /// Lit l'état réel dans `pmset -g` : la source de vérité, même si un autre outil l'a changé.
@@ -32,6 +39,22 @@ enum Power {
     @discardableResult
     static func setSleepDisabled(_ disabled: Bool) -> Bool {
         run("/usr/bin/sudo", ["-n", pmsetPath, "-a", "disablesleep", disabled ? "1" : "0"]).status == 0
+    }
+
+    /// Mode du profil batterie dans `pmset -g custom` : 0 automatique, 1 économie, 2 haute puissance.
+    static func batteryPowerMode() -> Int? {
+        var inBattery = false
+        for line in run(pmsetPath, ["-g", "custom"]).output.split(separator: "\n") {
+            if !line.hasPrefix(" ") { inBattery = line.hasPrefix("Battery Power") ; continue }
+            let parts = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
+            if inBattery, parts.count >= 2, parts[0] == "powermode" { return Int(parts[1]) }
+        }
+        return nil
+    }
+
+    @discardableResult
+    static func setBatteryPowerMode(_ mode: Int) -> Bool {
+        run("/usr/bin/sudo", ["-n", pmsetPath, "-b", "powermode", String(mode)]).status == 0
     }
 
     /// Pourcentage de batterie, et si le Mac tourne dessus. nil sur un Mac sans batterie.
@@ -78,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Au lancement, rien n'est voulu : une veille restée coupée vient d'un plantage ou d'un
         // redémarrage pendant une session, on la rétablit.
         if Power.isSleepDisabled() { Power.setSleepDisabled(false) }
+        restorePowerMode()
         active = Power.isSleepDisabled()
 
         menu.delegate = self
@@ -92,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         if active { Power.setSleepDisabled(false) }
+        restorePowerMode()
     }
 
     /// Un `kill` ou une fermeture de session ne passent pas forcément par applicationWillTerminate.
@@ -101,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
             source.setEventHandler { [weak self] in
                 if self?.active == true { Power.setSleepDisabled(false) }
+                self?.restorePowerMode()
                 exit(0)
             }
             source.resume()
@@ -117,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         active = true
         deadline = duration.map { Date().addingTimeInterval($0) }
+        enterLowPowerMode()
         requestNotificationPermission()
         refreshIcon()
     }
@@ -125,6 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Power.setSleepDisabled(false)
         active = Power.isSleepDisabled()
         deadline = nil
+        restorePowerMode()
         refreshIcon()
         if let reason { notify(reason) }
     }
@@ -134,7 +162,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if real != active {
             // Changé hors de l'app (pmset à la main, Amphetamine) : on suit l'état réel.
             active = real
-            if !real { deadline = nil }
+            if !real {
+                deadline = nil
+                restorePowerMode()
+            }
             refreshIcon()
         }
         guard active else { return }
@@ -148,6 +179,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    // MARK: - Économie d'énergie
+
+    private var savedPowerMode: Int? {
+        get { UserDefaults.standard.object(forKey: savedPowerModeKey) as? Int }
+        set { UserDefaults.standard.set(newValue, forKey: savedPowerModeKey) }
+    }
+
+    /// Sans la règle sudoers pour powermode, la session continue sans économie d'énergie.
+    private func enterLowPowerMode() {
+        guard savedPowerMode == nil, let current = Power.batteryPowerMode(), current != lowPowerMode,
+              Power.setBatteryPowerMode(lowPowerMode)
+        else { return }
+        savedPowerMode = current
+    }
+
+    private func restorePowerMode() {
+        guard let saved = savedPowerMode, Power.setBatteryPowerMode(saved) else { return }
+        savedPowerMode = nil
+    }
+
     // MARK: - Menu
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -159,6 +210,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         if active {
+            if savedPowerMode != nil {
+                let lowPower = NSMenuItem(title: "Économie d'énergie sur batterie", action: nil, keyEquivalent: "")
+                lowPower.isEnabled = false
+                menu.addItem(lowPower)
+            }
             menu.addItem(item("Rétablir la veille", #selector(stopClicked)))
         } else {
             let durations: [(String, TimeInterval?)] = [

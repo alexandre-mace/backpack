@@ -1,12 +1,13 @@
 #!/bin/zsh
-# Installe la règle qui laisse Veilleur couper et rétablir la veille sans mot de passe.
-# Elle n'autorise que ces deux commandes exactes, rien d'autre de pmset ni de root.
+# Installe la règle qui laisse Veilleur couper et rétablir la veille, et changer le mode
+# d'énergie du profil batterie, sans mot de passe. Elle n'autorise que ces commandes exactes,
+# rien d'autre de pmset ni de root.
 set -e
 USER_NAME="$(id -un)"
 RULE="$(mktemp)"
 cat > "$RULE" <<EOF
-# Veilleur : couper et rétablir la mise en veille, et rien d'autre.
-$USER_NAME ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1
+# Veilleur : couper et rétablir la mise en veille, changer le mode d'énergie sur batterie.
+$USER_NAME ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1, /usr/bin/pmset -b powermode 0, /usr/bin/pmset -b powermode 1, /usr/bin/pmset -b powermode 2
 EOF
 
 /usr/sbin/visudo -cf "$RULE"

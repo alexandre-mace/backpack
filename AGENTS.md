@@ -8,7 +8,11 @@ Un seul fichier Swift (`Sources/main.swift`), sans projet Xcode.
 - **Le levier** : `pmset -a disablesleep 1`. `caffeinate` et les assertions IOKit n'empêchent
   pas la veille capot fermé sur batterie : le journal `pmset -g log` l'a montré avec Amphetamine.
   La commande demande root, d'où la règle `/etc/sudoers.d/veilleur` que pose
-  `install-sudoers.sh`, limitée aux deux commandes exactes que l'app lance via `sudo -n`.
+  `install-sudoers.sh`, limitée aux commandes exactes que l'app lance via `sudo -n`.
+- **Le mode économie d'énergie** : pendant une session, le profil batterie passe en
+  `pmset -b powermode 1` (plafond vers 13 W sur M5 Max, contre 40 à 65 W sous charge). Le mode
+  d'avant est gardé dans les préférences (`savedBatteryPowerMode`) et remis dès que la veille
+  revient, y compris au lancement après un plantage.
 - **L'état réel** se lit dans `pmset -g` (`SleepDisabled 1`), jamais dans une variable seule.
 - **Les garde-fous** : durée choisie, batterie sous 20 %, Mac qui chauffe, fermeture de l'app.
   Au lancement, l'app rétablit toujours la veille : une veille coupée qu'elle trouve en
