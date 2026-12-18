@@ -1,6 +1,8 @@
 # Veilleur
 
 App de barre des menus qui garde le MacBook éveillé capot fermé, en remplacement d'Amphetamine.
+L'usage : laisser tourner des agents IA avec le Mac fermé dans un sac à dos, d'où les
+garde-fous de chaleur et de batterie.
 Un seul fichier Swift (`Sources/main.swift`), sans projet Xcode.
 
 - **Le levier** : `pmset -a disablesleep 1`. `caffeinate` et les assertions IOKit n'empêchent
