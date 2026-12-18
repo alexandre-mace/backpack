@@ -90,17 +90,20 @@ enum Power {
 }
 
 /// Icône de la barre des menus. Le symbole sac à dos d'Apple passe pour une batterie à cette
-/// taille : ce sac-là a ses poches latérales. Actif, il passe en blanc dans une pastille du bleu
-/// de l'icône de l'app, pour que l'état se lise d'un coup d'œil.
+/// taille : ce sac-là a ses poches latérales. Actif, il reprend l'icône de l'app, sac bleu dans
+/// une pastille claire, pour que l'état se lise d'un coup d'œil.
 enum MenuBarIcon {
     static let appBlue = NSColor(srgbRed: 70 / 255, green: 80 / 255, blue: 200 / 255, alpha: 1)
 
     static func image(active: Bool) -> NSImage {
         let image = NSImage(size: NSSize(width: 24, height: 18), flipped: false) { _ in
             if active {
-                appBlue.setFill()
-                NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 24, height: 18), xRadius: 5, yRadius: 5).fill()
-                NSColor.white.set()
+                NSGradient(
+                    starting: NSColor(srgbRed: 250 / 255, green: 250 / 255, blue: 252 / 255, alpha: 1),
+                    ending: NSColor(srgbRed: 222 / 255, green: 226 / 255, blue: 235 / 255, alpha: 1))!
+                    .draw(in: NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 24, height: 18), xRadius: 5, yRadius: 5),
+                          angle: -90)
+                appBlue.set()
             } else {
                 NSColor.black.set()
             }

@@ -23,6 +23,6 @@ Un seul fichier Swift (`Sources/main.swift`), sans projet Xcode.
 - **L'icône** est dessinée à chaque construction par `Tools/make-icon.swift`, à partir du
   symbole `backpack.fill` : pas d'image binaire dans le dépôt. Celle de la barre des menus
   est dessinée dans le code (`MenuBarIcon`) : le symbole y passait pour une batterie. Active,
-  elle passe dans une pastille du bleu de l'app.
+  elle reprend l'icône de l'app : sac bleu dans une pastille claire.
 - **Construire** : `./build-app.sh` (dans `build/`) ou `./build-app.sh --install`
   (copie dans `/Applications` et relance).
