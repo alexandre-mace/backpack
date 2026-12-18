@@ -1,4 +1,4 @@
-// Dessine l'icône de Backpack (le symbole sac à dos sur un fond nuit) et écrit un iconset
+// Dessine l'icône de Backpack (le symbole sac à dos bleu sur un fond clair) et écrit un iconset
 // complet dans le dossier passé en argument, pour iconutil.
 import AppKit
 
@@ -28,12 +28,12 @@ func render(_ pixels: Int) -> Data {
     shape.fill()
     NSGraphicsContext.restoreGraphicsState()
     NSGradient(
-        starting: NSColor(srgbRed: 0.33, green: 0.36, blue: 0.85, alpha: 1),
-        ending: NSColor(srgbRed: 0.10, green: 0.11, blue: 0.32, alpha: 1))!
+        starting: NSColor(srgbRed: 250 / 255, green: 250 / 255, blue: 252 / 255, alpha: 1),
+        ending: NSColor(srgbRed: 222 / 255, green: 226 / 255, blue: 235 / 255, alpha: 1))!
         .draw(in: shape, angle: -90)
 
     let config = NSImage.SymbolConfiguration(pointSize: 470, weight: .medium)
-        .applying(.init(paletteColors: [.white]))
+        .applying(.init(paletteColors: [NSColor(srgbRed: 70 / 255, green: 80 / 255, blue: 200 / 255, alpha: 1)]))
     let symbol = NSImage(systemSymbolName: "backpack.fill", accessibilityDescription: nil)!
         .withSymbolConfiguration(config)!
     let size = symbol.size
