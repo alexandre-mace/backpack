@@ -19,7 +19,8 @@
 // Capot fermé, l'écran ne s'éteint pas forcément tout seul quand la veille est coupée : au
 // test, le journal de `pmset` n'a noté aucune extinction. Backpack l'éteint donc lui-même
 // (`pmset displaysleepnow`, sans root) dès que le capot se ferme, et le revérifie à chaque
-// contrôle ; l'écran éteint, macOS verrouille la session.
+// contrôle. Il verrouille aussi la session à la fermeture, sans dépendre du réglage « exiger le
+// mot de passe » de macOS.
 import AppKit
 import IOKit
 import IOKit.ps
@@ -73,6 +74,16 @@ enum Power {
         defer { IOObjectRelease(root) }
         let value = IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)
         return value?.takeRetainedValue() as? Bool ?? false
+    }
+
+    /// Verrouille la session tout de suite, comme ⌃⌘Q, par une fonction privée de login.framework.
+    /// Si elle disparaît d'une version de macOS, on s'en remet au réglage de macOS.
+    static func lockScreen() {
+        typealias LockFunction = @convention(c) () -> Int32
+        guard let handle = dlopen("/System/Library/PrivateFrameworks/login.framework/Versions/Current/login", RTLD_LAZY),
+              let symbol = dlsym(handle, "SACLockScreenImmediate")
+        else { return }
+        _ = unsafeBitCast(symbol, to: LockFunction.self)()
     }
 
     static func turnDisplayOff() {
@@ -233,7 +244,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard active else { return }
         // Laisse macOS finir sa propre réaction à la fermeture avant d'éteindre.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            if self?.active == true, Power.isLidClosed() { Power.turnDisplayOff() }
+            guard self?.active == true, Power.isLidClosed() else { return }
+            Power.lockScreen()
+            Power.turnDisplayOff()
         }
     }
 
