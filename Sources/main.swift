@@ -15,7 +15,13 @@
 // powermode 1`) : sur une M5 Max, la puce est alors plafonnée vers 13 W au lieu de 40 à 65 W
 // sous forte charge, donc chauffe bien moins dans le sac. Le mode d'avant est gardé dans les
 // préférences, pour être remis même après un plantage.
+//
+// Capot fermé, l'écran ne s'éteint pas forcément tout seul quand la veille est coupée : au
+// test, le journal de `pmset` n'a noté aucune extinction. Backpack l'éteint donc lui-même
+// (`pmset displaysleepnow`, sans root) dès que le capot se ferme, et le revérifie à chaque
+// contrôle ; l'écran éteint, macOS verrouille la session.
 import AppKit
+import IOKit
 import IOKit.ps
 import ServiceManagement
 import UserNotifications
@@ -25,6 +31,8 @@ let batteryFloorPercent = 20
 let checkInterval: TimeInterval = 30
 let lowPowerMode = 1
 let savedPowerModeKey = "savedBatteryPowerMode"
+/// kIOPMMessageClamshellStateChange, que Swift n'importe pas : iokit_family_msg(sub_iokit_powermanagement, 0x100).
+let clamshellStateChangeMessage: UInt32 = 0xE003_4100
 
 enum Power {
     /// Lit l'état réel dans `pmset -g` : la source de vérité, même si un autre outil l'a changé.
@@ -56,6 +64,19 @@ enum Power {
     @discardableResult
     static func setBatteryPowerMode(_ mode: Int) -> Bool {
         run("/usr/bin/sudo", ["-n", pmsetPath, "-b", "powermode", String(mode)]).status == 0
+    }
+
+    /// Capot fermé, lu sur IOPMrootDomain.
+    static func isLidClosed() -> Bool {
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard root != 0 else { return false }
+        defer { IOObjectRelease(root) }
+        let value = IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)
+        return value?.takeRetainedValue() as? Bool ?? false
+    }
+
+    static func turnDisplayOff() {
+        _ = run(pmsetPath, ["displaysleepnow"])
     }
 
     /// Pourcentage de batterie, et si le Mac tourne dessus. nil sur un Mac sans batterie.
@@ -150,6 +171,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var timer: Timer?
     private var signalSources: [DispatchSourceSignal] = []
     private var active = false
+    private var lidNotificationPort: IONotificationPortRef?
+    private var lidNotifier: io_object_t = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Au lancement, rien n'est voulu : une veille restée coupée vient d'un plantage ou d'un
@@ -162,6 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
         statusItem.button?.toolTip = "Backpack"
         handleTermination()
+        watchLid()
         timer = Timer.scheduledTimer(withTimeInterval: checkInterval, repeats: true) { [weak self] _ in
             self?.tick()
         }
@@ -185,6 +209,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             source.resume()
             signalSources.append(source)
+        }
+    }
+
+    // MARK: - Capot
+
+    /// Prévenu par IOKit à chaque ouverture ou fermeture du capot.
+    private func watchLid() {
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard root != 0, let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
+        defer { IOObjectRelease(root) }
+        lidNotificationPort = port
+        IONotificationPortSetDispatchQueue(port, .main)
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        IOServiceAddInterestNotification(port, root, "IOGeneralInterest", { context, _, message, argument in
+            // Bit 0 de l'argument : capot fermé.
+            guard let context, message == clamshellStateChangeMessage, Int(bitPattern: argument) & 1 == 1 else { return }
+            Unmanaged<AppDelegate>.fromOpaque(context).takeUnretainedValue().lidClosed()
+        }, context, &lidNotifier)
+    }
+
+    private func lidClosed() {
+        guard active else { return }
+        // Laisse macOS finir sa propre réaction à la fermeture avant d'éteindre.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            if self?.active == true, Power.isLidClosed() { Power.turnDisplayOff() }
         }
     }
 
@@ -218,6 +267,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             refreshIcon()
         }
         guard active else { return }
+
+        // Un réveil de l'écran capot fermé (notification, branchement) ne doit pas durer.
+        if Power.isLidClosed() { Power.turnDisplayOff() }
 
         if let battery = Power.battery(), battery.onBattery, battery.percent <= batteryFloorPercent {
             deactivate(reason: "Batterie à \(battery.percent) % : la veille fonctionne de nouveau.")

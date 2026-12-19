@@ -16,6 +16,8 @@ Un seul fichier Swift (`Sources/main.swift`), sans projet Xcode.
   revient, y compris au lancement après un plantage.
 - **L'état réel** se lit dans `pmset -g` (`SleepDisabled 1`), jamais dans une variable seule.
 - **Le mode sac à dos** est un interrupteur, sans durée.
+- **L'écran capot fermé** ne s'éteint pas forcément tout seul quand la veille est coupée : Backpack
+  l'éteint (`pmset displaysleepnow`) à la fermeture du capot, notifiée par IOKit, et à chaque contrôle.
 - **Les garde-fous** : batterie sous 20 %, Mac qui chauffe, fermeture de l'app. Ils ne sont pas
   affichés dans le menu : ce sont des réglages par défaut.
   Au lancement, l'app rétablit toujours la veille : une veille coupée qu'elle trouve en
